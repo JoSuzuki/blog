@@ -353,7 +353,7 @@ const useLayout = (): Layout => {
       ? viewport.width / 2 - 0.95
       : Math.min(3.7, viewport.width / 2 - 1.2)
     // In front of the big card, or it would cover them.
-    const pileZ = narrow ? 1.3 : 0.2
+    const pileZ = narrow ? 1.7 : 0.2
     return {
       cardScale,
       pileScale,
@@ -439,11 +439,11 @@ interface FlyingCardProps {
 }
 
 // Quick on purpose: this plays on every card, with the clock running.
-const ENTER_S = 0.28
+const ENTER_S = 0.25
 const EXIT_S: Record<CardOutcome, number> = {
-  correct: 0.5,
-  skipped: 0.28,
-  taboo: 0.5,
+  correct: 0.36,
+  skipped: 0.22,
+  taboo: 0.45,
   timeout: 0.5,
 }
 /** Without motion a buzzed card only flashes red before it goes. */
@@ -456,9 +456,9 @@ const TURN = Math.PI * 2
  * it rises once the old card is out of its way.
  */
 const DEAL_AFTER: Record<CardOutcome, number> = {
-  correct: 0.14,
-  skipped: 0.12,
-  taboo: 0.3,
+  correct: 0.22,
+  skipped: 0.18,
+  taboo: 0.4,
   timeout: 0.2,
 }
 
