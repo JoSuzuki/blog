@@ -171,9 +171,9 @@ reload, switch tabs or lose the connection and land back in their seat.
   one `.server.ts` file each. Every new state is pushed as `taboo:state` to each player's
   `user:<id>` room, **each with their own view**: the game state holds the shuffled deck and is never
   sent as it is, and the card on the table only reaches the speaker and the other team.
-- **Few repeats.** `TabooSeenCard` keeps when each reader last saw each card, in any room, written
-  when a turn ends. A new game's deck starts with the cards none of its players has seen, then goes
-  through the seen ones from the longest ago; a late arrival's seen cards move to the bottom.
+- **Few repeats.** A room keeps its deck: `play-again` stores what the game left of it
+  (`TabooRoom.deck`) and the next game goes on from there. When it runs out every card is shuffled
+  back in, except the ones already played in that game.
 - **Fixing points.** Until the next turn ends (and on the result page) the host can change what each
   card of the last turn counted, with `taboo:fix-card`; the score, and the winner, follow.
 - **Two "Tabu!" at once** count once: a new card cannot be buzzed for its first 1.5 s

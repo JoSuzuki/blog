@@ -99,31 +99,6 @@ export const shuffle = <T>(items: readonly T[], random: () => number): T[] => {
   return copy
 }
 
-/** Seen cards are dealt oldest first, but mixed within groups of this many. */
-const SEEN_MIX = 50
-
-/**
- * A deck that repeats as little as it can: the cards nobody has seen come
- * first, shuffled, then the seen ones, longest ago first (roughly, so an old
- * game does not play out again in the same order). `lastSeen` is when each
- * card was last seen, on any scale that grows. Drawn from the end.
- */
-export const buildDeck = (
-  cardIds: readonly number[],
-  lastSeen: ReadonlyMap<number, number>,
-  random: () => number,
-): number[] => {
-  const mixed = shuffle(cardIds, random)
-  const seen = mixed
-    .filter((id) => lastSeen.has(id))
-    .sort((a, b) => lastSeen.get(a)! - lastSeen.get(b)!)
-  const order = mixed.filter((id) => !lastSeen.has(id))
-  for (let i = 0; i < seen.length; i += SEEN_MIX) {
-    order.push(...shuffle(seen.slice(i, i + SEEN_MIX), random))
-  }
-  return order.reverse()
-}
-
 const allCards = (count: number) => Array.from({ length: count }, (_, i) => i)
 
 /** Whether teams of these sizes can start a game. */
@@ -153,15 +128,15 @@ export const createGame = ({
   teams,
   cardCount,
   random,
-  lastSeen = new Map(),
+  deck = [],
   firstTeam = 0,
 }: {
   settings: TabooSettings
   teams: [number[], number[]]
   cardCount: number
   random: () => number
-  /** When the players last saw each card, to deal them other ones. */
-  lastSeen?: ReadonlyMap<number, number>
+  /** What the room's last game left of the deck; empty: a new, shuffled one. */
+  deck?: number[]
   firstTeam?: Team
 }): TabooGameState => {
   const teamTurns: [number, number] = [0, 0]
@@ -169,7 +144,7 @@ export const createGame = ({
     settings,
     teams: [teams[0].slice(), teams[1].slice()],
     teamTurns,
-    deck: buildDeck(allCards(cardCount), lastSeen, random),
+    deck: deck.length ? deck.slice() : shuffle(allCards(cardCount), random),
     cardCount,
     turnNumber: 0,
     totalTurns: countTurns(teams, settings.roundsPerPlayer),
@@ -186,7 +161,7 @@ export const createGame = ({
 
 /**
  * Takes the next card off the deck. When the deck is empty every card goes
- * back in, the ones played longest ago on top, except this turn's.
+ * back in, shuffled, except the ones already played this game.
  */
 const draw = (
   state: TabooGameState,
@@ -194,15 +169,11 @@ const draw = (
 ): { deck: number[]; cardId: number } => {
   let deck = state.deck
   if (deck.length === 0) {
-    const used = new Set(state.results.map((r) => r.cardId))
-    const lastPlayed = new Map(
-      state.history.flatMap((turn) =>
-        turn.results.map((r) => [r.cardId, turn.number] as const),
-      ),
+    const used = new Set(
+      [...state.history, state].flatMap((t) => t.results.map((r) => r.cardId)),
     )
-    deck = buildDeck(
+    deck = shuffle(
       allCards(state.cardCount).filter((id) => !used.has(id)),
-      lastPlayed,
       random,
     )
     if (deck.length === 0) deck = allCards(state.cardCount)
@@ -331,15 +302,10 @@ export const endTurn = (state: TabooGameState): TabooGameState => {
     results,
     points: pointsOf(results),
   }
-  // The card that timed out was never seen by the speaker's team: back under
-  // the deck it goes.
-  const deck =
-    state.cardId === null ? state.deck : [state.cardId, ...state.deck]
   const teamTurns: [number, number] = [...state.teamTurns]
   teamTurns[state.team] += 1
   return advance({
     ...state,
-    deck,
     teamTurns,
     history: [...state.history, record],
   })
@@ -359,21 +325,6 @@ export const passSpeaker = (state: TabooGameState): TabooGameState | null => {
     speakerId: nextSpeaker(state.teams, teamTurns, state.team) ?? -1,
   }
 }
-
-/**
- * Moves the cards a late arrival has already seen to the bottom of the deck,
- * each part keeping its order.
- */
-export const putSeenLast = (
-  state: TabooGameState,
-  seen: { has: (cardId: number) => boolean },
-): TabooGameState => ({
-  ...state,
-  deck: [
-    ...state.deck.filter((id) => seen.has(id)),
-    ...state.deck.filter((id) => !seen.has(id)),
-  ],
-})
 
 /** A player who arrives during the game joins the smaller team. */
 export const addPlayer = (

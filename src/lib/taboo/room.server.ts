@@ -25,7 +25,6 @@ import type {
   RoomStatus,
   RoomView,
 } from './room'
-import { recordSeenCards } from './seen-cards.server'
 
 // What the Tabu actions share: finding the room and the reader's seat, turning
 // a row into what one player may see, writing without overwriting someone
@@ -292,14 +291,6 @@ export const findSeatInGame = async (
 // Writing and telling
 // ---------------------------------------------------------------------------
 
-/** Remembers the cards of a turn that `after` ends, for everyone seated. */
-const noteSeenCards = (room: RoomRow, after: TabooGameState) =>
-  recordSeenCards(
-    room.players.map((p) => p.userId),
-    room.gameState as unknown as TabooGameState,
-    after,
-  )
-
 /**
  * Writes the game back to the room it was read from, unless the room was
  * written in between (two clicks at once): then nothing is written and the
@@ -322,7 +313,6 @@ export const saveGame = async (
     },
   })
   if (count === 0) return null
-  await noteSeenCards(room, gameState)
   return { status, gameState, version }
 }
 
@@ -413,7 +403,7 @@ export const removeSeat = async (
   const status: RoomStatus =
     playing && nextGame?.phase === 'over' ? 'FINISHED' : room.status
   const version = nextVersion(room.updatedAt)
-  const removed = await prisma.$transaction(async (tx: Tx) => {
+  return prisma.$transaction(async (tx: Tx) => {
     const { count } = await tx.tabooRoom.updateMany({
       where: { id: room.id, updatedAt: room.updatedAt },
       data: {
@@ -436,8 +426,6 @@ export const removeSeat = async (
         : null,
     }
   })
-  if (removed && playing && nextGame) await noteSeenCards(room, nextGame)
-  return removed
 }
 
 /** Writes SQL NULL into a JSON column (a plain `null` is refused there). */

@@ -33,7 +33,6 @@ model User {
   quizGuesses           QuizGuess[]
   createdTabooRooms     TabooRoom[]
   tabooRoomPlayers      TabooRoomPlayer[]
-  tabooSeenCards        TabooSeenCard[]
 
   @@index([email])
 }
@@ -210,6 +209,8 @@ model TabooRoom {
   status    TabooRoomStatus   @default(WAITING)
   settings  Json
   gameState Json?
+  // Card ids left from the last game, which the next one goes on with.
+  deck      Json?
   players   TabooRoomPlayer[]
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
@@ -236,15 +237,4 @@ model TabooRoomPlayer {
 
   @@unique([roomId, userId])
   @@index([userId])
-}
-
-// When a reader last saw a Tabu card, in any room, so new games deal the ones
-// they have not seen. `cardId` is the card's index in src/lib/taboo/cards.json.
-model TabooSeenCard {
-  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId Int
-  cardId Int
-  seenAt DateTime
-
-  @@id([userId, cardId])
 }

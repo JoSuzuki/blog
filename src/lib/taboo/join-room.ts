@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { getCurrentUser } from '~/lib/auth/current-user.server'
 import { prisma } from '~/lib/db.server'
-import { MAX_PLAYERS, addPlayer, putSeenLast } from './game'
+import { MAX_PLAYERS, addPlayer } from './game'
 import type { TabooGameState, Team } from './game'
 import type { RoomActionError } from './room'
 import {
@@ -17,7 +17,6 @@ import {
   roomCodeSchema,
   sendToPlayers,
 } from './room.server'
-import { findLastSeen } from './seen-cards.server'
 
 const ROOM_FULL = refuse('invalid', `Sala cheia (${MAX_PLAYERS} jogadores).`)
 
@@ -54,13 +53,10 @@ export const joinRoom = createServerFn({ method: 'POST' })
     }
 
     // 3. The smaller team (by the game's teams once it is running).
-    const running =
+    const gameState =
       room.status === 'PLAYING'
         ? (room.gameState as TabooGameState | null)
         : null
-    // The cards this reader has already seen are left for last.
-    const gameState =
-      running && putSeenLast(running, await findLastSeen([user.id]))
     const sizes = gameState
       ? [gameState.teams[0].length, gameState.teams[1].length]
       : [0, 1].map((t) => room.players.filter((p) => p.team === t).length)

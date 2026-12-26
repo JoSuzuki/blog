@@ -2,13 +2,11 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   addPlayer,
-  buildDeck,
   createGame,
   endTurn,
   fixCard,
   passSpeaker,
   playCard,
-  putSeenLast,
   removePlayer,
   seesCard,
   startTurn,
@@ -112,22 +110,33 @@ describe('Tabu rules', () => {
     assert.ok(s.cardId !== null && s.cardId >= 0 && s.cardId < 20)
   })
 
-  it('deals unseen cards first, then the ones seen longest ago', () => {
-    const cards = Array.from({ length: 200 }, (_, i) => i)
-    // 0-49 seen long ago, 50-99 lately, the rest never.
-    const lastSeen = new Map(
-      cards.slice(0, 100).map((id) => [id, id < 50 ? 1 : 2]),
-    )
-    const drawn = buildDeck(cards, lastSeen, Math.random).reverse()
-    const sorted = (ids: number[]) => ids.slice().sort((a, b) => a - b)
-    assert.deepEqual(sorted(drawn.slice(0, 100)), cards.slice(100))
-    assert.deepEqual(sorted(drawn.slice(100, 150)), cards.slice(0, 50))
-    assert.deepEqual(sorted(drawn.slice(150)), cards.slice(50, 100))
+  it('goes through the whole deck before a card comes back, over many games', () => {
+    const seen: number[] = []
+    let deck: number[] = []
+    while (seen.length < 20) {
+      let s = createGame({
+        settings: { roundsPerPlayer: 1, turnSeconds: 60 },
+        teams: [
+          [1, 2],
+          [3, 4],
+        ],
+        cardCount: 20,
+        random: Math.random,
+        deck,
+      })
+      // One guessed and one caught by the clock per turn.
+      while (s.phase !== 'over') s = playTurn(s, 'correct')
+      seen.push(...s.history.flatMap((t) => t.results.map((r) => r.cardId)))
+      deck = s.deck
+    }
+    assert.equal(new Set(seen.slice(0, 20)).size, 20)
   })
 
-  it('leaves the cards a late arrival has seen for last', () => {
-    const s = putSeenLast({ ...game(), deck: [1, 2, 3, 4] }, new Set([4, 2]))
-    assert.deepEqual(s.deck, [2, 4, 1, 3])
+  it('leaves out the cards of this game when it shuffles again', () => {
+    let s = playTurn({ ...game(), deck: [7, 8] }, 'correct')
+    s = startTurn(s, 0, random)
+    assert.equal(s.deck.length, 17)
+    assert.ok(![7, 8, ...s.deck].includes(s.cardId ?? -1))
   })
 
   it('fixes a card of the last turn, and the score with it', () => {
