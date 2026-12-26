@@ -156,9 +156,12 @@
  */
 @utility pressable {
   box-shadow: 1px 1px 0 0 var(--pressable-color, var(--colors-accent));
-  &:hover:not(:disabled) {
-    translate: -1px -1px;
-    box-shadow: 2px 2px 0 0 var(--pressable-color, var(--colors-accent));
+  /* Only where there is a real hover: on touch it would stick after a tap. */
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      translate: -1px -1px;
+      box-shadow: 2px 2px 0 0 var(--pressable-color, var(--colors-accent));
+    }
   }
   &:active:not(:disabled) {
     translate: 1px 1px;
@@ -272,8 +275,8 @@
       color 0.16s ease-out,
       background-color 0.16s ease-out;
 
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
 
     font-size: var(--font-sizes-md);
 

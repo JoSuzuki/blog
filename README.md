@@ -185,7 +185,8 @@ reload, switch tabs or lose the connection and land back in their seat.
   disconnections push `taboo:presence` (seat ids), shown as dots next to the names; a page whose own
   socket is down shows a "Reconectando…" banner and catches up by reloading when it is back.
 - **The table** (`src/components/taboo/scene.tsx`) is react-three-fiber like the Santorini board, and
-  likewise a lazy, browser-only chunk. Card faces are drawn on a 1024 × 1434 canvas
+  likewise a lazy, browser-only chunk. On a phone the site's menu is hidden during a game, and the
+  score, the table and the instruction fill one screen above the action bar. Card faces are drawn on a 1024 × 1434 canvas
   (`card-art.ts`) with the site's Inter, so they stay sharp up close. Cards are dealt from the deck,
   float while in play and fly to the team's pile, off the table, or back to the deck. Sounds are
   synthesized with WebAudio (`sounds.ts`), muted per reader.

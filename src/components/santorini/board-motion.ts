@@ -26,22 +26,6 @@ export const easeOutBounce = (p: number) => {
 /** Where easeOutBounce first touches the ground. */
 export const BOUNCE_IMPACT = 1 / 2.75
 
-/** The reader's "reduce motion" setting, kept up to date. */
-export const useReducedMotion = () => {
-  const query = '(prefers-reduced-motion: reduce)'
-  const [reduced, setReduced] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia(query).matches,
-  )
-  useEffect(() => {
-    const media = window.matchMedia(query)
-    const update = () => setReduced(media.matches)
-    update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
-  return reduced
-}
-
 export interface BoardMotion {
   /** No movement at all: every piece is drawn where it ends up. */
   reduced: boolean

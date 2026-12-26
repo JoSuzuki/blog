@@ -39,6 +39,22 @@ const themeScript = `
     document.documentElement.setAttribute('data-theme', 'dark')
     localStorage.setItem('theme', 'dark')
   }
+
+  // The browser's bar takes the page's background (the tokens in app.css),
+  // now and whenever the theme changes.
+  const bar = document.createElement('meta')
+  bar.name = 'theme-color'
+  document.head.appendChild(bar)
+  const backgrounds = { light: '#e9f1f7', dark: '#170440', secret: '#140005' }
+  const paintBar = function () {
+    const theme = document.documentElement.getAttribute('data-theme')
+    bar.content = backgrounds[theme] || backgrounds.dark
+  }
+  paintBar()
+  new MutationObserver(paintBar).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  })
 })()`
 
 export const Route = createRootRoute({
@@ -61,7 +77,10 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width' },
+      {
+        name: 'viewport',
+        content: 'width=device-width, initial-scale=1, viewport-fit=cover',
+      },
       { name: 'robots', content: 'follow, index' },
       { name: 'description', content: meta.description },
       { property: 'og:site_name', content: meta.title },

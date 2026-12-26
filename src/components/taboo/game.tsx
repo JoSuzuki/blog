@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { buttonClass } from '~/components/button/button'
 import CommonLink from '~/components/common-link/common-link'
 import {
@@ -32,6 +33,7 @@ import {
   TeamName,
   playerName,
 } from './ui'
+import { useReducedMotion } from '~/lib/use-reduced-motion'
 import {
   useReloadTaboo,
   useRoomAction,
@@ -59,6 +61,11 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
   const actions = useRoomAction({ reload: false })
   const lifeActions = useRoomAction()
   const { run, pending } = actions
+  const isHost = myPlayerId !== null && myPlayerId === room.hostId
+  // The finished turn whose points the host is correcting.
+  const [fixingTurn, setFixingTurn] = useState<number | null>(null)
+  const lastTurnRef = useRef<HTMLDivElement>(null)
+  const reducedMotion = useReducedMotion()
 
   const myTeam: Team | null =
     myPlayerId === null
@@ -185,7 +192,8 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
   // Actions.
   const cardId = game.card?.id ?? null
   const mark = (outcome: PlayedOutcome) => {
-    if (cardId === null) return
+    // Not dimmed on the buttons: that would flicker on every card.
+    if (cardId === null || (outcome === 'taboo' && !canBuzz)) return
     void run(() => playCard(roomCode, { cardId, outcome }))
   }
   const start = () => void run(() => startTurn(roomCode))
@@ -219,7 +227,7 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
         (key === 't' || key === ' ')
       ) {
         event.preventDefault()
-        if (canBuzz) mark('taboo')
+        mark('taboo')
       }
     }
     window.addEventListener('keydown', onKey)
@@ -263,7 +271,6 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
     if (result?.ok) await navigate({ to: TABOO_PATH })
   }
 
-  const isHost = myPlayerId !== null && myPlayerId === room.hostId
   const turnLabel = over
     ? 'Fim de jogo'
     : `Turno ${Math.min(game.turnNumber + 1, game.totalTurns)} de ${game.totalTurns}`
@@ -273,62 +280,88 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
       data-testid="taboo-game"
       className="flex flex-col gap-sm tablet:gap-md"
     >
-      <Scoreboard
-        game={game}
-        seconds={seconds}
-        turnLabel={turnLabel}
-        myTeam={myTeam}
-      />
-
-      <div
-        className="relative -mx-sm h-[min(52svh,30rem)] min-h-64 overflow-hidden border-y-2 border-accent bg-accent-background tablet:mx-0 tablet:h-[min(58vh,34rem)] tablet:min-h-72 tablet:border-2"
-        data-testid="taboo-table"
-      >
-        <Scene
-          mode={over ? 'over' : playing ? 'playing' : 'ready'}
-          tableCard={tableCard}
-          outcomes={outcomes}
-          speakingTeam={game.team}
-          scores={game.scores}
-          timeLeft={remainingMs === null ? null : remainingMs / totalMs}
-          winner={game.winner}
-          fallback={<CardHtml card={game.card} team={game.team} />}
+      {/* On a phone this is one screen, down to the action bar: the score,
+          the table taking what is left, and what to do. */}
+      <div className="flex flex-col gap-sm max-tablet:h-[calc(100svh_-_4.25rem_-_env(safe-area-inset-bottom,0px))] max-tablet:min-h-[24rem] max-tablet:pt-sm tablet:gap-md">
+        <Scoreboard
+          game={game}
+          seconds={seconds}
+          turnLabel={turnLabel}
+          myTeam={myTeam}
         />
-        <button
-          type="button"
-          onClick={() => {
-            setMuted(!muted)
-            setMutedState(!muted)
-          }}
-          className={`absolute top-sm right-sm ${buttonClass({ size: 'sm' })}`}
-          aria-label={muted ? 'Ligar o som' : 'Desligar o som'}
+
+        <div
+          className="relative -mx-sm min-h-0 flex-1 overflow-hidden border-y-2 border-accent bg-accent-background tablet:mx-0 tablet:h-[min(58vh,34rem)] tablet:min-h-72 tablet:flex-none tablet:border-2"
+          data-testid="taboo-table"
         >
-          {muted ? '🔇' : '🔊'}
-        </button>
-        {game.card && (
-          // The same card, for screen readers.
-          <div className="sr-only" aria-live="polite">
-            Carta: {game.card.word}. Proibidas: {game.card.taboo.join(', ')}.
+          <div className="absolute inset-0">
+            <Scene
+              mode={over ? 'over' : playing ? 'playing' : 'ready'}
+              tableCard={tableCard}
+              outcomes={outcomes}
+              speakingTeam={game.team}
+              scores={game.scores}
+              timeLeft={remainingMs === null ? null : remainingMs / totalMs}
+              winner={game.winner}
+              fallback={<CardHtml card={game.card} team={game.team} />}
+            />
           </div>
-        )}
+          <button
+            type="button"
+            onClick={() => {
+              setMuted(!muted)
+              setMutedState(!muted)
+            }}
+            className={`absolute top-sm right-sm ${buttonClass({ size: 'sm' })}`}
+            aria-label={muted ? 'Ligar o som' : 'Desligar o som'}
+          >
+            {muted ? '🔇' : '🔊'}
+          </button>
+          {isHost && !playing && !!game.lastTurn?.cards.length && (
+            // Phones: the corrections are below the first screen.
+            <button
+              type="button"
+              onClick={() => {
+                // Open before scrolling, so there is room to scroll to it.
+                flushSync(() => setFixingTurn(game.lastTurn?.number ?? null))
+                lastTurnRef.current?.scrollIntoView({
+                  behavior: reducedMotion ? 'auto' : 'smooth',
+                })
+              }}
+              className={`absolute top-sm left-sm tablet:hidden ${buttonClass({ size: 'sm' })}`}
+              data-testid="taboo-go-fix"
+            >
+              Corrigir pontos
+            </button>
+          )}
+          {game.card && (
+            // The same card, for screen readers.
+            <div className="sr-only" aria-live="polite">
+              Carta: {game.card.word}. Proibidas: {game.card.taboo.join(', ')}.
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col items-center gap-xs text-center">
+          {over ? (
+            <Result room={room} game={game} />
+          ) : (
+            <RoleBanner role={role} game={game} speaker={speaker} />
+          )}
+          <ActionError message={actions.error ?? lifeActions.error} />
+        </div>
       </div>
 
       <div
         className="flex flex-col items-center gap-sm text-center"
         data-testid="taboo-controls"
       >
-        {over ? (
-          <Result room={room} game={game} />
-        ) : (
-          <RoleBanner role={role} game={game} speaker={speaker} />
-        )}
         <ActionBar>
           {!over && game.phase === 'ready' && role === 'speaker' && (
             <BigButton
               wide
               tone="good"
               onClick={start}
-              disabled={pending}
               hint="espaço"
               testId="taboo-start-turn"
             >
@@ -359,7 +392,7 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
                 wide
                 tone="plain"
                 onClick={() => mark('skipped')}
-                disabled={pending || cardId === null}
+                disabled={cardId === null}
                 hint="←"
                 testId="taboo-skip"
               >
@@ -369,7 +402,7 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
                 wide
                 tone="good"
                 onClick={() => mark('correct')}
-                disabled={pending || cardId === null}
+                disabled={cardId === null}
                 hint="→"
                 testId="taboo-correct"
               >
@@ -382,7 +415,7 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
               wide
               tone="bad"
               onClick={() => mark('taboo')}
-              disabled={pending || cardId === null || !canBuzz}
+              disabled={cardId === null}
               hint="T"
               testId="taboo-buzz"
             >
@@ -415,7 +448,6 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
             </BigButton>
           )}
         </ActionBar>
-        <ActionError message={actions.error ?? lifeActions.error} />
         {playing && game.played.length > 0 && (
           <div className="flex flex-col items-center gap-xs">
             <p className="text-xs text-accent">Neste turno</p>
@@ -424,7 +456,8 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
         )}
         {game.lastTurn && (isHost || (!playing && !over)) && (
           <div
-            className="flex w-full flex-col items-center gap-xs"
+            ref={lastTurnRef}
+            className="flex w-full scroll-mt-sm flex-col items-center gap-xs"
             data-testid="taboo-last-turn"
           >
             <p className="text-sm">
@@ -433,20 +466,34 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
               <strong>{formatPoints(game.lastTurn.points)}</strong> no último
               turno.
             </p>
-            {!playing && <PlayedCards cards={game.lastTurn.cards} />}
-            {isHost && game.lastTurn.cards.length > 0 && (
-              <FixCards
-                key={game.lastTurn.number}
-                cards={game.lastTurn.cards}
-                disabled={pending}
-                onFix={(index, outcome) => {
-                  const turnNumber = game.lastTurn?.number
-                  if (turnNumber === undefined) return
-                  void run(() =>
-                    fixCard(roomCode, { turnNumber, index, outcome }),
-                  )
-                }}
-              />
+            {!isHost ? (
+              <PlayedCards cards={game.lastTurn.cards} />
+            ) : (
+              game.lastTurn.cards.length > 0 && (
+                <FixCards
+                  open={fixingTurn === game.lastTurn.number}
+                  onToggle={() =>
+                    setFixingTurn((turn) =>
+                      turn === game.lastTurn?.number
+                        ? null
+                        : (game.lastTurn?.number ?? null),
+                    )
+                  }
+                  cards={game.lastTurn.cards}
+                  showCards={!playing}
+                  onFix={(index, outcome) => {
+                    const turnNumber = game.lastTurn?.number
+                    if (turnNumber === undefined) return
+                    // Not through `run`: two quick corrections both count.
+                    void fixCard(roomCode, { turnNumber, index, outcome }).then(
+                      (answer) => {
+                        actions.setError(answer.ok ? null : answer.message)
+                        if (!answer.ok) void reload()
+                      },
+                    )
+                  }}
+                />
+              )
             )}
           </div>
         )}
@@ -604,7 +651,8 @@ const RoleBanner = ({
   })()
   return (
     <p
-      className="max-w-[40ch] text-sm leading-snug wght-semibold tablet:text-md"
+      // Two lines are always kept, so the table does not change size.
+      className="flex max-w-[40ch] items-center text-sm leading-snug wght-semibold max-tablet:min-h-[2lh] tablet:text-md"
       role="status"
       data-testid="taboo-role"
     >
@@ -730,7 +778,7 @@ const TeamPanel = ({
                 <button
                   type="button"
                   title={`Tirar ${name} da partida`}
-                  className={buttonClass({ size: 'xs' })}
+                  className={`size-[40px] ${buttonClass({ size: 'xs' })}`}
                   disabled={pending}
                   onClick={() => onRemove(id, name)}
                 >

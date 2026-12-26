@@ -219,7 +219,7 @@ export const drawCardFront = (
     ctx.lineTo(markX + 17, midY - 17)
     ctx.stroke()
 
-    const textSize = fitText(ctx, word.toUpperCase(), 640, W - markX - 150, 68)
+    const textSize = fitText(ctx, word.toUpperCase(), 640, W - markX - 150, 80)
     ctx.font = `640 ${textSize}px ${SANS}`
     ctx.fillStyle = INK
     ctx.textAlign = 'left'

@@ -53,9 +53,9 @@ import {
   easeOutBounce,
   easeOutCubic,
   useBoardMotion,
-  useReducedMotion,
   useSinceMount,
 } from './board-motion'
+import { useReducedMotion } from '~/lib/use-reduced-motion'
 
 // The 3D board, drawn like an old vector display: a glowing grid, light
 // solid towers with an ink outline, wire domes and wire-gem workers. It only
