@@ -46,12 +46,14 @@ export const startGame = createServerFn({ method: 'POST' })
       )
     }
 
-    // 3. Deal, unless the room changed since it was read.
+    // 3. Deal from what the room's last game left of the deck, unless the
+    // room changed since it was read.
     const gameState = createGame({
       settings: parseSettings(room.settings),
       teams,
       cardCount: CARD_COUNT,
       random: () => randomInt(1_000_000_000) / 1_000_000_000,
+      deck: (room.deck as number[] | null) ?? [],
     })
     const { count } = await prisma.tabooRoom.updateMany({
       where: { id: room.id, status: 'WAITING', updatedAt: room.updatedAt },

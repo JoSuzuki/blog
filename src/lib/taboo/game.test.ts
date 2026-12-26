@@ -4,6 +4,7 @@ import {
   addPlayer,
   createGame,
   endTurn,
+  fixCard,
   passSpeaker,
   playCard,
   removePlayer,
@@ -35,7 +36,7 @@ const playTurn = (
   ...outcomes: Array<'correct' | 'skipped' | 'taboo'>
 ) => {
   let s = startTurn(state, 0, random)
-  for (const o of outcomes) s = playCard(s, o, random)
+  for (const o of outcomes) s = playCard(s, o, 0, random)
   return endTurn(s)
 }
 
@@ -104,9 +105,63 @@ describe('Tabu rules', () => {
     let s = startTurn({ ...game(), deck: [7] }, 0, random)
     assert.equal(s.cardId, 7)
     assert.equal(s.deck.length, 0)
-    s = playCard(s, 'correct', random)
+    s = playCard(s, 'correct', 0, random)
     assert.notEqual(s.cardId, 7)
     assert.ok(s.cardId !== null && s.cardId >= 0 && s.cardId < 20)
+  })
+
+  it('goes through the whole deck before a card comes back, over many games', () => {
+    const seen: number[] = []
+    let deck: number[] = []
+    while (seen.length < 20) {
+      let s = createGame({
+        settings: { roundsPerPlayer: 1, turnSeconds: 60 },
+        teams: [
+          [1, 2],
+          [3, 4],
+        ],
+        cardCount: 20,
+        random: Math.random,
+        deck,
+      })
+      // One guessed and one caught by the clock per turn.
+      while (s.phase !== 'over') s = playTurn(s, 'correct')
+      seen.push(...s.history.flatMap((t) => t.results.map((r) => r.cardId)))
+      deck = s.deck
+    }
+    assert.equal(new Set(seen.slice(0, 20)).size, 20)
+  })
+
+  it('leaves out the cards of this game when it shuffles again', () => {
+    let s = playTurn({ ...game(), deck: [7, 8] }, 'correct')
+    s = startTurn(s, 0, random)
+    assert.equal(s.deck.length, 17)
+    assert.ok(![7, 8, ...s.deck].includes(s.cardId ?? -1))
+  })
+
+  it('fixes a card of the last turn, and the score with it', () => {
+    let s = playTurn(game(), 'correct', 'taboo')
+    assert.deepEqual(s.scores, [0, 0])
+    s = fixCard(s, 0, 1, 'correct') ?? s
+    assert.deepEqual(s.scores, [2, 0])
+    assert.equal(s.history[0].points, 2)
+    // The card the clock caught can turn out to have been guessed.
+    s = fixCard(s, 0, 2, 'correct') ?? s
+    assert.deepEqual(s.scores, [3, 0])
+    // Only the last turn, and only cards it had.
+    assert.equal(fixCard(s, 0, 9, 'correct'), null)
+    s = playTurn(s, 'correct')
+    assert.equal(fixCard(s, 0, 0, 'taboo'), null)
+    assert.deepEqual(fixCard(s, 1, 0, 'taboo')?.scores, [3, -1])
+  })
+
+  it('can change the winner by fixing the very last turn', () => {
+    let s = game()
+    for (let i = 0; i < 3; i++) s = playTurn(s)
+    s = playTurn(s, 'taboo')
+    assert.equal(winnerOf(s), 0)
+    s = fixCard(s, 3, 0, 'correct') ?? s
+    assert.equal(winnerOf(s), 1)
   })
 
   it('shows the card to the speaker and the other team only', () => {

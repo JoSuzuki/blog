@@ -209,6 +209,8 @@ model TabooRoom {
   status    TabooRoomStatus   @default(WAITING)
   settings  Json
   gameState Json?
+  // Card ids left from the last game, which the next one goes on with.
+  deck      Json?
   players   TabooRoomPlayer[]
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt

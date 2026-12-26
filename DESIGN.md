@@ -11,7 +11,7 @@ a game screen, and keep both up to date when something new becomes shared.
    2px for panels that group things. (Two exceptions draw a physical object: the Tabu card, which
    keeps a paper card's corners, and the bullets and inline code inside a post.)
 2. **The offset shadow means "click me".** Everything clickable has the `pressable` shadow, which
-   lifts on hover and flattens when pressed. Nothing that is not clickable has it: a score, a badge,
+   lifts on hover (with a mouse only) and flattens when pressed. Nothing that is not clickable has it: a score, a badge,
    a heading. (The code blocks in posts keep their decorative shadow.)
 3. **Outlined.** Buttons are outlined in their color on the page background. The game colors are
    always outlines. Only the one main action of a screen may be filled (`variant="solid"`), and only
@@ -147,7 +147,11 @@ screen readers (`role="radio"` + `aria-checked`, or `aria-pressed`).
 - **Score**: outlined in the team's `-ink`, number in `text-lg wght-bold tabular-nums`. Not a button,
   so no shadow. The team not on turn is at `opacity-60`.
 - **Action bar**: on phones a bar fixed to the bottom (safe-area aware) with `size="lg" wide`
-  buttons; inline under the table from tablets up.
+  buttons; inline under the table from tablets up. Its buttons are not dimmed while an answer is on
+  its way: an extra tap is ignored instead, so they do not flicker on every card.
+- **Tap size**: icon buttons in a list are at least 40px on a side.
+- **Motion**: what plays on every card is over in about 0.3 s, and scenes follow `useReducedMotion()`
+  (`src/lib/use-reduced-motion.ts`).
 - **Room code**: `text-lg`, accent, bold, wide letter spacing, in a `border-2` box with a Copiar link
   button.
 - **3D scenes and canvases** cannot read CSS. They follow the theme with `useSiteTheme()` and read

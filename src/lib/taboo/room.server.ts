@@ -305,7 +305,7 @@ export const saveGame = async (
   const version = Math.max(Date.now(), room.updatedAt.getTime() + 1)
   const status: RoomStatus = gameState.phase === 'over' ? 'FINISHED' : 'PLAYING'
   const { count } = await prisma.tabooRoom.updateMany({
-    where: { id: room.id, updatedAt: room.updatedAt, status: 'PLAYING' },
+    where: { id: room.id, updatedAt: room.updatedAt, status: room.status },
     data: {
       gameState: gameState as object,
       status,
@@ -447,4 +447,17 @@ export const commitGame = async (
   await sendToPlayers(room, state)
   if (state.status === 'FINISHED') announce(room.roomCode, true)
   return { ok: true }
+}
+
+/**
+ * Runs a game event again when another write got in between its read and its
+ * own (two presses at once): the second look finds the room as it is now.
+ */
+export const retryIfChanged = async (
+  attempt: () => Promise<TabooAck>,
+): Promise<TabooAck> => {
+  for (let tries = 1; ; tries++) {
+    const answer = await attempt()
+    if (answer !== ROOM_CHANGED || tries === 3) return answer
+  }
 }

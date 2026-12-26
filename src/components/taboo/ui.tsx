@@ -1,14 +1,14 @@
 import { ClientOnly } from '@tanstack/react-router'
 import { Children, Component, Suspense, lazy } from 'react'
 import type { ReactNode } from 'react'
-import Button from '~/components/button/button'
+import Button, { choiceClass } from '~/components/button/button'
 import type { ButtonStyle } from '~/components/button/button'
 import {
   LoginRequired as GameLoginRequired,
   Unavailable as GameUnavailable,
 } from '~/components/game-notices/game-notices'
 import { ErrorMessage, StatusBanner } from '~/components/notice/notice'
-import type { Team } from '~/lib/taboo/game'
+import type { PlayedOutcome, Team } from '~/lib/taboo/game'
 import { TABOO_PATH, TEAM_NAMES } from '~/lib/taboo/room'
 import type { CardFace, PlayedCard, RoomPlayerView } from '~/lib/taboo/room'
 import { INK, PAPER } from './card-art'
@@ -197,6 +197,84 @@ export const PlayedCards = ({ cards }: { cards: PlayedCard[] }) =>
     </ul>
   )
 
+const FIXES = ['correct', 'skipped', 'taboo'] as const
+
+/**
+ * The host's correction of the turn that ended last: what each card counted,
+ * one tap to change it. Folded until asked for, then in place of the cards.
+ */
+export const FixCards = ({
+  cards,
+  showCards,
+  open,
+  onToggle,
+  onFix,
+}: {
+  cards: PlayedCard[]
+  /** Show the turn's cards while folded. */
+  showCards: boolean
+  open: boolean
+  onToggle: () => void
+  onFix: (index: number, outcome: PlayedOutcome) => void
+}) => {
+  return (
+    <>
+      <Button
+        size="sm"
+        onClick={onToggle}
+        aria-expanded={open}
+        testId="taboo-fix"
+      >
+        {open ? 'Pronto' : 'Corrigir pontos'}
+      </Button>
+      {!open ? (
+        showCards && <PlayedCards cards={cards} />
+      ) : (
+        <ul
+          className="flex w-full max-w-container flex-col gap-sm border-2 border-accent p-sm text-left"
+          data-testid="taboo-fix-list"
+        >
+          {cards.map(({ card, outcome }, index) => (
+            <li
+              key={index}
+              className="flex items-center justify-between gap-sm text-sm"
+            >
+              <span className="min-w-0 break-words uppercase">{card.word}</span>
+              <span
+                className="flex shrink-0 gap-sm"
+                role="radiogroup"
+                aria-label={`Pontos de ${card.word}`}
+              >
+                {FIXES.map((fix) => {
+                  // A card the clock caught counted nothing, like a skip.
+                  const chosen =
+                    outcome === fix ||
+                    (outcome === 'timeout' && fix === 'skipped')
+                  return (
+                    <button
+                      key={fix}
+                      type="button"
+                      role="radio"
+                      aria-checked={chosen}
+                      aria-label={`${OUTCOMES[fix].text} (${OUTCOMES[fix].name})`}
+                      className={`min-h-[40px] min-w-xl tabular-nums ${choiceClass(chosen)}`}
+                      onClick={() => {
+                        if (!chosen) onFix(index, fix)
+                      }}
+                    >
+                      {OUTCOMES[fix].text}
+                    </button>
+                  )
+                })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
 /** Shown instead of a Tabu page to a reader who is not logged in. */
 export const LoginRequired = () => (
   <GameLoginRequired testId="taboo-login">
@@ -225,24 +303,23 @@ export const Reconnecting = () => (
 /**
  * A page's main buttons. On a phone they sit in a bar fixed to the bottom of the
  * screen, big and side by side, where thumbs are; from tablets up they are
- * inline under the table. Nothing in it: nothing shows.
+ * inline under the table. The page leaves room for it at its end (see the room's
+ * route). Nothing in it: nothing shows.
  */
 export const ActionBar = ({ children }: { children: ReactNode }) => {
   const shown = Children.toArray(children).some(Boolean)
   if (!shown) return null
   return (
-    <>
-      <div
-        className="fixed inset-x-0 bottom-0 z-20 flex gap-sm border-t border-accent bg-background px-sm pt-sm tablet:static tablet:z-auto tablet:justify-center tablet:border-0 tablet:bg-transparent tablet:p-0"
-        style={{
-          paddingBottom: 'max(var(--spaces-sm), env(safe-area-inset-bottom))',
-        }}
-        data-testid="taboo-action-bar"
-      >
-        {children}
-      </div>
-      {/* Room for the bar at the end of the page, on phones. */}
-      <div className="h-xl pb-xl tablet:hidden" aria-hidden />
-    </>
+    <div
+      className="fixed inset-x-0 bottom-0 z-20 flex gap-sm border-t border-accent bg-background px-sm pt-sm tablet:static tablet:z-auto tablet:justify-center tablet:border-0 tablet:bg-transparent tablet:p-0"
+      style={{
+        paddingBottom: 'max(var(--spaces-sm), env(safe-area-inset-bottom))',
+        paddingLeft: 'max(var(--spaces-sm), env(safe-area-inset-left))',
+        paddingRight: 'max(var(--spaces-sm), env(safe-area-inset-right))',
+      }}
+      data-testid="taboo-action-bar"
+    >
+      {children}
+    </div>
   )
 }

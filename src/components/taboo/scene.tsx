@@ -30,6 +30,7 @@ import {
 import type { Group, Mesh, Texture, WebGLRenderer } from 'three'
 import type { CardOutcome, Team } from '~/lib/taboo/game'
 import type { CardFace } from '~/lib/taboo/room'
+import { useReducedMotion } from '~/lib/use-reduced-motion'
 import { readPalette, useSiteTheme } from './theme'
 import type { Palette, SiteTheme } from './theme'
 import { PAPER, drawCardBack, drawCardFront, loadCardFonts } from './card-art'
@@ -179,6 +180,7 @@ const ThemeDetails = ({
   theme: SiteTheme
   palette: Palette
 }) => {
+  const reduced = useReducedMotion()
   if (theme === 'light') {
     return <TableGrid color={palette.accent} opacity={0.14} />
   }
@@ -191,14 +193,14 @@ const ThemeDetails = ({
           count={900}
           factor={2.2}
           fade
-          speed={0.6}
+          speed={reduced ? 0 : 0.6}
         />
         <Sparkles
           count={40}
           scale={[12, 5, 4]}
           position={[0, 0.5, -2]}
           size={2.5}
-          speed={0.3}
+          speed={reduced ? 0 : 0.3}
           color={palette.accent}
         />
       </>
@@ -207,7 +209,7 @@ const ThemeDetails = ({
   return (
     <>
       <TableGrid color={palette.accent} opacity={0.35} />
-      <Sweep color={palette.accent} />
+      {!reduced && <Sweep color={palette.accent} />}
     </>
   )
 }
@@ -316,7 +318,8 @@ const ease = {
   outCubic: (t: number) => 1 - Math.pow(1 - t, 3),
   inOutCubic: (t: number) =>
     t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
-  inCubic: (t: number) => t * t * t,
+  /** Off the table: already moving on the first frame. */
+  leave: (t: number) => t * (0.6 + 0.4 * t),
 }
 
 // ---------------------------------------------------------------------------
@@ -336,23 +339,29 @@ const useLayout = (): Layout => {
   const viewport = useThree((state) => state.viewport)
   return useMemo(() => {
     const narrow = viewport.aspect < 1
+    // Phones: the card is what everybody reads, so it fills the table.
     const cardScale = MathUtils.clamp(
-      Math.min(viewport.height / 5.4, viewport.width / (narrow ? 3.1 : 3.6)),
+      Math.min(
+        viewport.height / (narrow ? 4.7 : 5.4),
+        viewport.width / (narrow ? 3.1 : 3.6),
+      ),
       0.55,
-      1.12,
+      narrow ? 1.25 : 1.12,
     )
     const pileScale = narrow ? 0.5 : 0.62
     const pileX = narrow
-      ? viewport.width / 2 - 0.75 * pileScale - 0.15
+      ? viewport.width / 2 - 0.95
       : Math.min(3.7, viewport.width / 2 - 1.2)
+    // In front of the big card, or it would cover them.
+    const pileZ = narrow ? 1.7 : 0.2
     return {
       cardScale,
       pileScale,
-      hover: [0, 0.25, 0.7],
+      hover: [0, narrow ? 0.02 : 0.25, 0.7],
       deck: [0, TABLE_Y, -1.4],
       piles: {
-        0: [-pileX, TABLE_Y, 0.2],
-        1: [pileX, TABLE_Y, 0.2],
+        0: [-pileX, TABLE_Y, pileZ],
+        1: [pileX, TABLE_Y, pileZ],
       },
       fuseWidth: Math.min(viewport.width * 0.8, 6.5),
     }
@@ -429,13 +438,16 @@ interface FlyingCardProps {
   onExited: () => void
 }
 
-const ENTER_S = 0.6
+// Quick on purpose: this plays on every card, with the clock running.
+const ENTER_S = 0.25
 const EXIT_S: Record<CardOutcome, number> = {
-  correct: 0.85,
-  skipped: 0.55,
-  taboo: 0.95,
-  timeout: 0.6,
+  correct: 0.36,
+  skipped: 0.22,
+  taboo: 0.45,
+  timeout: 0.5,
 }
+/** Without motion a buzzed card only flashes red before it goes. */
+const REDUCED_FLASH_S = 0.3
 const FLAT_DOWN = Math.PI / 2
 const TURN = Math.PI * 2
 
@@ -444,10 +456,10 @@ const TURN = Math.PI * 2
  * it rises once the old card is out of its way.
  */
 const DEAL_AFTER: Record<CardOutcome, number> = {
-  correct: 0.4,
-  skipped: 0.3,
-  taboo: 0.65,
-  timeout: 0.35,
+  correct: 0.22,
+  skipped: 0.18,
+  taboo: 0.4,
+  timeout: 0.2,
 }
 
 /** The card in play: dealt from the deck, floating, then sent off. */
@@ -469,6 +481,7 @@ const TableCard = ({
   const exitStart = useRef<number | null>(null)
   const exitFrom = useRef<{ pos: number[]; rot: number[] } | null>(null)
   const done = useRef(false)
+  const reduced = useReducedMotion()
 
   const front = face ? textures.front(face, team) : textures.back()
   const back = textures.back()
@@ -506,6 +519,24 @@ const TableCard = ({
       }
     }
 
+    if (reduced) {
+      // In its place at once, and gone at once.
+      const since = exitStart.current === null ? 0 : now - exitStart.current
+      const flash =
+        exit === 'taboo' ? Math.max(0, 1 - since / REDUCED_FLASH_S) : 0
+      g.visible = now >= born.current && (!exit || flash > 0)
+      g.position.set(hx, hy, hz)
+      g.rotation.set(0.04, showsBack ? Math.PI : 0, 0)
+      g.scale.setScalar(s)
+      frontMaterial.emissive.setRGB(flash * 0.6, 0, flash * 0.05)
+      backMaterial.emissive.setRGB(flash * 0.6, 0, flash * 0.05)
+      if (exit && flash === 0 && !done.current) {
+        done.current = true
+        onExited()
+      }
+      return
+    }
+
     if (exitStart.current !== null && exit && exitFrom.current) {
       const t = Math.min(1, (now - exitStart.current) / EXIT_S[exit])
       const [px, py, pz] = exitFrom.current.pos
@@ -514,7 +545,7 @@ const TableCard = ({
       if (exit === 'correct') {
         // An arc to the team's pile, spinning on the way and slowing down to
         // rest face up exactly where it will lie on the pile.
-        const e = ease.inOutCubic(t)
+        const e = ease.outCubic(t)
         const [tx, ty, tz] = landing?.pos ?? layout.piles[pileTeam]
         g.position.set(
           MathUtils.lerp(px, tx, e),
@@ -529,7 +560,7 @@ const TableCard = ({
         g.scale.setScalar(MathUtils.lerp(s, layout.pileScale, e))
       } else if (exit === 'skipped') {
         // Tossed aside and down, off the table.
-        const e = ease.inCubic(t)
+        const e = ease.leave(t)
         g.position.set(px + e * 1.2, py - e * 6, pz + e * 1.5)
         g.rotation.set(rx - e * 0.9, ry, rz - e * 0.6)
       } else if (exit === 'taboo') {
@@ -540,7 +571,7 @@ const TableCard = ({
         red.setRGB(flash * 0.9, 0, flash * 0.08)
         backMaterial.emissive.setRGB(flash * 0.9, 0, flash * 0.08)
         const shake = Math.sin(shakeT * Math.PI * 9) * (1 - shakeT) * 0.22
-        const e = ease.inCubic(flyT)
+        const e = ease.leave(flyT)
         g.position.set(px + shake - e * 1.5, py + e * 6.5, pz - e * 2)
         g.rotation.set(rx + e * 0.8, ry, rz + shake * 0.6 + e * 1.8)
       } else {
@@ -729,6 +760,7 @@ const FUSE_HOT = new Color('#FF3B47')
 
 const Fuse = ({ timeLeft, width }: { timeLeft: number; width: number }) => {
   const bar = useRef<Group>(null)
+  const reduced = useReducedMotion()
   const material = useMemo(
     () =>
       new MeshStandardMaterial({
@@ -753,7 +785,9 @@ const Fuse = ({ timeLeft, width }: { timeLeft: number; width: number }) => {
     material.color.copy(FUSE_CALM).lerp(FUSE_HOT, heat)
     material.emissive.copy(material.color)
     const pulse =
-      left < 0.2 ? (Math.sin(state.clock.elapsedTime * 12) + 1) / 2 : 0
+      left < 0.2 && !reduced
+        ? (Math.sin(state.clock.elapsedTime * 12) + 1) / 2
+        : 0
     material.emissiveIntensity = 0.4 + heat * 0.6 + pulse * 0.8
   })
   return (
@@ -842,11 +876,13 @@ const HeroCard = ({
   textures: Textures
   layout: Layout
 }) => {
+  const reduced = useReducedMotion()
   const group = useRef<Group>(null)
   useFrame((state) => {
     const g = group.current
     if (!g) return
-    const t = state.clock.elapsedTime
+    // A still pose for readers who asked for no motion.
+    const t = reduced ? 1 : state.clock.elapsedTime
     g.rotation.y = t * 0.45 + state.pointer.x * 0.3
     g.rotation.x = -state.pointer.y * 0.15 + Math.sin(t * 0.7) * 0.05
     g.position.y = 0.1 + Math.sin(t * 1.3) * 0.08
@@ -872,11 +908,12 @@ const WaitingCard = ({
   textures: Textures
   layout: Layout
 }) => {
+  const reduced = useReducedMotion()
   const group = useRef<Group>(null)
   useFrame((state) => {
     const g = group.current
     if (!g) return
-    const t = state.clock.elapsedTime
+    const t = reduced ? 0 : state.clock.elapsedTime
     const [dx, dy, dz] = layout.deck
     g.position.set(dx, dy + 1.6 + Math.sin(t * 1.4) * 0.12, dz + 0.4)
     g.rotation.set(
@@ -1038,6 +1075,7 @@ const Table = (
   }
 
   const urgent = timeLeft !== null && timeLeft < 0.12
+  const reduced = useReducedMotion()
 
   const winnerColors =
     winner === null
@@ -1119,7 +1157,7 @@ const Table = (
           {mode === 'playing' && timeLeft !== null && (
             <Fuse timeLeft={timeLeft} width={layout.fuseWidth} />
           )}
-          {mode === 'over' && winnerColors.length > 0 && (
+          {mode === 'over' && winnerColors.length > 0 && !reduced && (
             <Confetti colors={winnerColors} />
           )}
         </>
@@ -1154,7 +1192,7 @@ const TabooScene = (props: TabooSceneProps) => {
   }, [])
   return (
     <Canvas
-      dpr={[1, 1.5]}
+      dpr={[1, 2]}
       flat
       camera={{ position: [0, 1.5, 9.5], fov: 34 }}
       gl={{ antialias: true, alpha: true }}

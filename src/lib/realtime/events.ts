@@ -115,6 +115,14 @@ export interface TabooCardInput {
   outcome: PlayedOutcome
 }
 
+/** The host's correction of a card of the turn that ended last. */
+export interface TabooFixInput {
+  turnNumber: number
+  /** The card's place in the turn. */
+  index: number
+  outcome: PlayedOutcome
+}
+
 /** Answer to the Tabu game events. */
 export type TabooAck = { ok: true } | TabooRoomActionError
 
@@ -203,6 +211,12 @@ export interface ClientToServerEvents {
   'taboo:card': (
     roomCode: string,
     input: TabooCardInput,
+    ack: (response: TabooAck) => void,
+  ) => void
+  /** The host corrects a card of the turn that ended last. */
+  'taboo:fix-card': (
+    roomCode: string,
+    input: TabooFixInput,
     ack: (response: TabooAck) => void,
   ) => void
   /** This page's timer for turn `turnNumber` reached zero. */

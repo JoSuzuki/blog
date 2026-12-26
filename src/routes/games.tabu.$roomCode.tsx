@@ -33,10 +33,15 @@ export const Route = createFileRoute('/games/tabu/$roomCode')({
 
 function TabooRoomPage() {
   const result = Route.useLoaderData()
+  // On a phone the game needs the whole screen: no site menu while it is on
+  // (the page's "← Salas" leads out).
+  const inGame = result.ok && result.room.status !== 'WAITING'
   return (
     <>
-      <Navbar />
-      <main className="mx-auto w-full max-w-[72rem] pb-xl">
+      <div className={inGame ? 'max-tablet:hidden' : ''}>
+        <Navbar />
+      </div>
+      <main className="mx-auto w-full max-w-[72rem] pb-xl max-tablet:pb-[calc(5rem_+_env(safe-area-inset-bottom,0px))]">
         <h1 className="mb-md max-tablet:sr-only">Tabu</h1>
         {result.ok ? (
           <Room room={result.room} />

@@ -43,6 +43,9 @@ const TabooLobby = ({ room, online }: LobbyProps) => {
   const seated = myPlayerId !== null
   const isHost = seated && myPlayerId === hostId
   const me = room.players.find((p) => p.id === myPlayerId)
+  // The host's buttons next to the names: one at a time, so "remove" is never
+  // a slip away from "switch team".
+  const [removing, setRemoving] = useState(false)
 
   const teams = ([0, 1] as const).map((team) =>
     room.players.filter((p) => p.team === team),
@@ -71,10 +74,12 @@ const TabooLobby = ({ room, online }: LobbyProps) => {
   return (
     <div
       data-testid="taboo-lobby"
-      className="grid gap-lg tablet:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+      className="grid gap-md tablet:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] tablet:gap-lg"
     >
-      <div className="flex flex-col gap-md">
-        <div className="-mx-sm h-44 tablet:mx-0 tablet:h-80">
+      {/* On a phone the invite comes first, then the teams (the next column),
+          then the rest of this one. */}
+      <div className="contents tablet:flex tablet:flex-col tablet:gap-md">
+        <div className="order-2 -mx-sm h-44 tablet:order-none tablet:mx-0 tablet:h-80">
           <Scene
             mode="lobby"
             tableCard={null}
@@ -86,8 +91,10 @@ const TabooLobby = ({ room, online }: LobbyProps) => {
             fallback={<CardHtml card={null} team={0} />}
           />
         </div>
-        <InviteBox roomCode={roomCode} />
-        <div className="text-sm leading-relaxed">
+        <div className="order-first tablet:order-none">
+          <InviteBox roomCode={roomCode} />
+        </div>
+        <div className="order-2 text-sm leading-relaxed tablet:order-none">
           <p className="mb-xs wght-semibold">Como se joga</p>
           <p>
             Na sua vez, faça seu time adivinhar a palavra da carta sem dizer
@@ -98,7 +105,7 @@ const TabooLobby = ({ room, online }: LobbyProps) => {
         </div>
       </div>
 
-      <div className="order-first flex flex-col gap-md tablet:order-none">
+      <div className="order-1 flex flex-col gap-md tablet:order-none">
         <div className="grid grid-cols-2 gap-sm">
           {([0, 1] as const).map((team) => (
             <TeamColumn
@@ -110,6 +117,7 @@ const TabooLobby = ({ room, online }: LobbyProps) => {
               hostId={hostId}
               canMoveHere={seated && me?.team !== team}
               isHost={isHost}
+              removing={removing}
               pending={pending}
               onJoinTeam={() =>
                 void run(() => setTeam({ data: { roomCode, team } }))
@@ -129,7 +137,7 @@ const TabooLobby = ({ room, online }: LobbyProps) => {
           ))}
         </div>
         {isHost && room.players.length > 1 && (
-          <div>
+          <div className="flex flex-wrap gap-sm">
             <button
               type="button"
               className={buttonClass({ size: 'sm' })}
@@ -139,6 +147,15 @@ const TabooLobby = ({ room, online }: LobbyProps) => {
               }
             >
               Sortear times
+            </button>
+            <button
+              type="button"
+              className={buttonClass({ size: 'sm' })}
+              aria-pressed={removing}
+              onClick={() => setRemoving(!removing)}
+              data-testid="taboo-removing"
+            >
+              {removing ? 'Pronto' : 'Tirar alguém'}
             </button>
           </div>
         )}
@@ -229,6 +246,8 @@ interface TeamColumnProps {
   hostId: number | null
   canMoveHere: boolean
   isHost: boolean
+  /** The host is removing players: ✕ next to the names instead of ⇄. */
+  removing: boolean
   pending: boolean
   onJoinTeam: () => void
   onMove: (playerId: number) => void
@@ -243,6 +262,7 @@ const TeamColumn = ({
   hostId,
   canMoveHere,
   isHost,
+  removing,
   pending,
   onJoinTeam,
   onMove,
@@ -264,7 +284,10 @@ const TeamColumn = ({
       {players.map((player) => (
         <li key={player.id} className="flex items-center gap-xs text-sm">
           <OnlineDot online={online.includes(player.id)} />
-          <span className={player.id === myPlayerId ? 'wght-bold' : ''}>
+          <span
+            className={`min-w-0 truncate ${player.id === myPlayerId ? 'wght-bold' : ''}`}
+            title={player.name}
+          >
             {player.name}
           </span>
           {player.id === hostId && (
@@ -273,29 +296,26 @@ const TeamColumn = ({
             </span>
           )}
           {player.id === myPlayerId && (
-            <span className="text-accent">(você)</span>
+            <span className="shrink-0 text-accent max-[359px]:hidden">
+              (você)
+            </span>
           )}
           {isHost && player.id !== myPlayerId && (
-            <span className="ml-auto flex gap-xs">
-              <button
-                type="button"
-                title={`Mudar ${player.name} de time`}
-                className={buttonClass({ size: 'xs' })}
-                disabled={pending}
-                onClick={() => onMove(player.id)}
-              >
-                ⇄
-              </button>
-              <button
-                type="button"
-                title={`Tirar ${player.name} da sala`}
-                className={buttonClass({ size: 'xs' })}
-                disabled={pending}
-                onClick={() => onRemove(player.id, player.name)}
-              >
-                ✕
-              </button>
-            </span>
+            <button
+              type="button"
+              title={
+                removing
+                  ? `Tirar ${player.name} da sala`
+                  : `Mudar ${player.name} de time`
+              }
+              className={`ml-auto size-[40px] shrink-0 ${buttonClass({ size: 'xs', tone: removing ? 'danger' : 'accent' })}`}
+              disabled={pending}
+              onClick={() =>
+                removing ? onRemove(player.id, player.name) : onMove(player.id)
+              }
+            >
+              {removing ? '✕' : '⇄'}
+            </button>
           )}
         </li>
       ))}
@@ -369,8 +389,8 @@ const InviteBox = ({ roomCode }: { roomCode: string }) => {
     }
   }
   return (
-    <div className="flex items-center gap-sm border-2 border-accent p-sm">
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-wrap items-center gap-sm border-2 border-accent p-sm">
+      <div className="flex-1">
         <p className="text-xs text-accent">Sala</p>
         <p
           className="text-lg leading-none tracking-[0.2em] text-accent wght-bold"

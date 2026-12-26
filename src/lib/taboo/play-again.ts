@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { getCurrentUser } from '~/lib/auth/current-user.server'
 import { prisma } from '~/lib/db.server'
+import type { TabooGameState } from './game'
 import type { RoomActionError } from './room'
 import {
   DB_NULL,
@@ -14,8 +15,9 @@ import {
 
 /**
  * After the last turn, takes the room back to the lobby with the same
- * players, teams and settings for a rematch. Anyone who meanwhile sat down in
- * another room loses their seat here, so nobody is in two games.
+ * players, teams and settings for a rematch, which goes on with the same deck.
+ * Anyone who meanwhile sat down in another room loses their seat here, so
+ * nobody is in two games.
  */
 export const playAgain = createServerFn({ method: 'POST' })
   .validator((data: { roomCode: string }) => data)
@@ -47,6 +49,7 @@ export const playAgain = createServerFn({ method: 'POST' })
         data: {
           status: 'WAITING',
           gameState: DB_NULL,
+          deck: (room.gameState as TabooGameState | null)?.deck ?? DB_NULL,
           updatedAt: nextVersion(room.updatedAt),
         },
       })

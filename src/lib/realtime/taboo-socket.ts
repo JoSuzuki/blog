@@ -8,7 +8,12 @@ import {
   whenSocketReady,
 } from './connection'
 import type { ClientSocket } from './connection'
-import type { TabooAck, TabooCardInput, TabooPresencePayload } from './events'
+import type {
+  TabooAck,
+  TabooCardInput,
+  TabooFixInput,
+  TabooPresencePayload,
+} from './events'
 
 // Tabu over the page's shared socket, the same way as Santorini:
 //
@@ -186,6 +191,9 @@ export const startTurn = (roomCode: string) =>
 
 export const playCard = (roomCode: string, input: TabooCardInput) =>
   send((socket, done) => socket.emit('taboo:card', roomCode, input, done))
+
+export const fixCard = (roomCode: string, input: TabooFixInput) =>
+  send((socket, done) => socket.emit('taboo:fix-card', roomCode, input, done))
 
 export const timeUp = (roomCode: string, turnNumber: number) =>
   send((socket, done) =>

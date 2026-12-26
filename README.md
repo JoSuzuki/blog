@@ -171,6 +171,13 @@ reload, switch tabs or lose the connection and land back in their seat.
   one `.server.ts` file each. Every new state is pushed as `taboo:state` to each player's
   `user:<id>` room, **each with their own view**: the game state holds the shuffled deck and is never
   sent as it is, and the card on the table only reaches the speaker and the other team.
+- **Few repeats.** A room keeps its deck: `play-again` stores what the game left of it
+  (`TabooRoom.deck`) and the next game goes on from there. When it runs out every card is shuffled
+  back in, except the ones already played in that game.
+- **Fixing points.** Until the next turn ends (and on the result page) the host can change what each
+  card of the last turn counted, with `taboo:fix-card`; the score, and the winner, follow.
+- **Two "Tabu!" at once** count once: a new card cannot be buzzed for its first 1.5 s
+  (`BUZZ_LOCK_MS`), on the button and on the server, so a second press never hits the next card.
 - **The clock** is `endsAt` on the server's clock. The server keeps no timers: every player's page
   sends `taboo:time-up` when its countdown ends, the server checks its own clock (with a small grace
   either way) and the first one ends the turn. Views carry `serverNow`, so pages line their timers up.
@@ -178,7 +185,8 @@ reload, switch tabs or lose the connection and land back in their seat.
   disconnections push `taboo:presence` (seat ids), shown as dots next to the names; a page whose own
   socket is down shows a "Reconectando…" banner and catches up by reloading when it is back.
 - **The table** (`src/components/taboo/scene.tsx`) is react-three-fiber like the Santorini board, and
-  likewise a lazy, browser-only chunk. Card faces are drawn on a 1024 × 1434 canvas
+  likewise a lazy, browser-only chunk. On a phone the site's menu is hidden during a game, and the
+  score, the table and the instruction fill one screen above the action bar. Card faces are drawn on a 1024 × 1434 canvas
   (`card-art.ts`) with the site's Inter, so they stay sharp up close. Cards are dealt from the deck,
   float while in play and fly to the team's pile, off the table, or back to the deck. Sounds are
   synthesized with WebAudio (`sounds.ts`), muted per reader.
