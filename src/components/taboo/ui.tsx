@@ -1,14 +1,14 @@
 import { ClientOnly } from '@tanstack/react-router'
-import { Children, Component, Suspense, lazy } from 'react'
+import { Children, Component, Suspense, lazy, useState } from 'react'
 import type { ReactNode } from 'react'
-import Button from '~/components/button/button'
+import Button, { choiceClass } from '~/components/button/button'
 import type { ButtonStyle } from '~/components/button/button'
 import {
   LoginRequired as GameLoginRequired,
   Unavailable as GameUnavailable,
 } from '~/components/game-notices/game-notices'
 import { ErrorMessage, StatusBanner } from '~/components/notice/notice'
-import type { Team } from '~/lib/taboo/game'
+import type { PlayedOutcome, Team } from '~/lib/taboo/game'
 import { TABOO_PATH, TEAM_NAMES } from '~/lib/taboo/room'
 import type { CardFace, PlayedCard, RoomPlayerView } from '~/lib/taboo/room'
 import { INK, PAPER } from './card-art'
@@ -196,6 +196,79 @@ export const PlayedCards = ({ cards }: { cards: PlayedCard[] }) =>
       ))}
     </ul>
   )
+
+const FIXES = ['correct', 'skipped', 'taboo'] as const
+
+/**
+ * The host's correction of the turn that ended last: what each card counted,
+ * one tap to change it. Folded until asked for.
+ */
+export const FixCards = ({
+  cards,
+  disabled,
+  onFix,
+}: {
+  cards: PlayedCard[]
+  disabled: boolean
+  onFix: (index: number, outcome: PlayedOutcome) => void
+}) => {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button
+        size="sm"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        testId="taboo-fix"
+      >
+        {open ? 'Pronto' : 'Corrigir pontos'}
+      </Button>
+      {open && (
+        <ul
+          className="flex w-full max-w-container flex-col gap-sm border-2 border-accent p-sm text-left"
+          data-testid="taboo-fix-list"
+        >
+          {cards.map(({ card, outcome }, index) => (
+            <li
+              key={index}
+              className="flex items-center justify-between gap-sm text-sm"
+            >
+              <span className="min-w-0 break-words uppercase">{card.word}</span>
+              <span
+                className="flex shrink-0 gap-sm"
+                role="radiogroup"
+                aria-label={`Pontos de ${card.word}`}
+              >
+                {FIXES.map((fix) => {
+                  // A card the clock caught counted nothing, like a skip.
+                  const chosen =
+                    outcome === fix ||
+                    (outcome === 'timeout' && fix === 'skipped')
+                  return (
+                    <button
+                      key={fix}
+                      type="button"
+                      role="radio"
+                      aria-checked={chosen}
+                      aria-label={`${OUTCOMES[fix].text} (${OUTCOMES[fix].name})`}
+                      className={`min-w-xl tabular-nums ${choiceClass(chosen)}`}
+                      disabled={disabled}
+                      onClick={() => {
+                        if (!chosen) onFix(index, fix)
+                      }}
+                    >
+                      {OUTCOMES[fix].text}
+                    </button>
+                  )
+                })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
 
 /** Shown instead of a Tabu page to a reader who is not logged in. */
 export const LoginRequired = () => (

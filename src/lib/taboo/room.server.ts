@@ -25,6 +25,7 @@ import type {
   RoomStatus,
   RoomView,
 } from './room'
+import { recordSeenCards } from './seen-cards.server'
 
 // What the Tabu actions share: finding the room and the reader's seat, turning
 // a row into what one player may see, writing without overwriting someone
@@ -291,6 +292,14 @@ export const findSeatInGame = async (
 // Writing and telling
 // ---------------------------------------------------------------------------
 
+/** Remembers the cards of a turn that `after` ends, for everyone seated. */
+const noteSeenCards = (room: RoomRow, after: TabooGameState) =>
+  recordSeenCards(
+    room.players.map((p) => p.userId),
+    room.gameState as unknown as TabooGameState,
+    after,
+  )
+
 /**
  * Writes the game back to the room it was read from, unless the room was
  * written in between (two clicks at once): then nothing is written and the
@@ -305,7 +314,7 @@ export const saveGame = async (
   const version = Math.max(Date.now(), room.updatedAt.getTime() + 1)
   const status: RoomStatus = gameState.phase === 'over' ? 'FINISHED' : 'PLAYING'
   const { count } = await prisma.tabooRoom.updateMany({
-    where: { id: room.id, updatedAt: room.updatedAt, status: 'PLAYING' },
+    where: { id: room.id, updatedAt: room.updatedAt, status: room.status },
     data: {
       gameState: gameState as object,
       status,
@@ -313,6 +322,7 @@ export const saveGame = async (
     },
   })
   if (count === 0) return null
+  await noteSeenCards(room, gameState)
   return { status, gameState, version }
 }
 
@@ -403,7 +413,7 @@ export const removeSeat = async (
   const status: RoomStatus =
     playing && nextGame?.phase === 'over' ? 'FINISHED' : room.status
   const version = nextVersion(room.updatedAt)
-  return prisma.$transaction(async (tx: Tx) => {
+  const removed = await prisma.$transaction(async (tx: Tx) => {
     const { count } = await tx.tabooRoom.updateMany({
       where: { id: room.id, updatedAt: room.updatedAt },
       data: {
@@ -426,6 +436,8 @@ export const removeSeat = async (
         : null,
     }
   })
+  if (removed && playing && nextGame) await noteSeenCards(room, nextGame)
+  return removed
 }
 
 /** Writes SQL NULL into a JSON column (a plain `null` is refused there). */
@@ -447,4 +459,17 @@ export const commitGame = async (
   await sendToPlayers(room, state)
   if (state.status === 'FINISHED') announce(room.roomCode, true)
   return { ok: true }
+}
+
+/**
+ * Runs a game event again when another write got in between its read and its
+ * own (two presses at once): the second look finds the room as it is now.
+ */
+export const retryIfChanged = async (
+  attempt: () => Promise<TabooAck>,
+): Promise<TabooAck> => {
+  for (let tries = 1; ; tries++) {
+    const answer = await attempt()
+    if (answer !== ROOM_CHANGED || tries === 3) return answer
+  }
 }

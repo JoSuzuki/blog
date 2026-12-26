@@ -35,6 +35,7 @@ import { resign } from '../src/lib/santorini/resign.server'
 import { ROOM_CODE_PATTERN } from '../src/lib/santorini/room'
 import { undoTurn } from '../src/lib/santorini/undo-turn.server'
 import { endTurn as endTabooTurn } from '../src/lib/taboo/end-turn.server'
+import { fixCard as fixTabooCard } from '../src/lib/taboo/fix-card.server'
 import { passSpeaker as passTabooSpeaker } from '../src/lib/taboo/pass-speaker.server'
 import { playCard as playTabooCard } from '../src/lib/taboo/play-card.server'
 import { ROOM_CODE_PATTERN as TABOO_ROOM_CODE_PATTERN } from '../src/lib/taboo/room'
@@ -416,6 +417,9 @@ export function registerSocketHandlers(io: IOServer): () => void {
     })
     listen(socket, 'taboo:card', (roomCode, input, ack) => {
       play(socket, ack, (userId) => playTabooCard(userId, roomCode, input))
+    })
+    listen(socket, 'taboo:fix-card', (roomCode, input, ack) => {
+      play(socket, ack, (userId) => fixTabooCard(userId, roomCode, input))
     })
     listen(socket, 'taboo:time-up', (roomCode, turnNumber, ack) => {
       play(socket, ack, (userId) => endTabooTurn(userId, roomCode, turnNumber))

@@ -3,12 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { buttonClass } from '~/components/button/button'
 import CommonLink from '~/components/common-link/common-link'
 import {
+  fixCard,
   passSpeaker,
   playCard,
   startTurn,
   timeUp,
 } from '~/lib/realtime/taboo-socket'
-import { otherTeam } from '~/lib/taboo/game'
+import { BUZZ_LOCK_MS, otherTeam } from '~/lib/taboo/game'
 import type { PlayedOutcome, Team } from '~/lib/taboo/game'
 import { joinRoom } from '~/lib/taboo/join-room'
 import { leaveRoom } from '~/lib/taboo/leave-room'
@@ -24,6 +25,7 @@ import {
   ActionError,
   BigButton,
   CardHtml,
+  FixCards,
   OnlineDot,
   PlayedCards,
   Scene,
@@ -167,6 +169,19 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
     playSound('tick')
   }, [seconds])
 
+  // What the table shows.
+  const tableKey = playing ? `${game.turnNumber}:${game.cardSerial}` : null
+
+  // A card just dealt cannot be buzzed yet: a second "Tabu!" for the one
+  // before would hit it (the server ignores those too).
+  const [buzzableKey, setBuzzableKey] = useState<string | null>(null)
+  useEffect(() => {
+    if (tableKey === null) return
+    const timer = setTimeout(() => setBuzzableKey(tableKey), BUZZ_LOCK_MS)
+    return () => clearTimeout(timer)
+  }, [tableKey])
+  const canBuzz = tableKey !== null && buzzableKey === tableKey
+
   // Actions.
   const cardId = game.card?.id ?? null
   const mark = (outcome: PlayedOutcome) => {
@@ -204,15 +219,13 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
         (key === 't' || key === ' ')
       ) {
         event.preventDefault()
-        mark('taboo')
+        if (canBuzz) mark('taboo')
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  // What the table shows.
-  const tableKey = playing ? `${game.turnNumber}:${game.cardSerial}` : null
   const tableCardId = game.card?.id ?? null
   const tableCard = useMemo(
     () => (tableKey === null ? null : { key: tableKey, card: game.card }),
@@ -369,7 +382,7 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
               wide
               tone="bad"
               onClick={() => mark('taboo')}
-              disabled={pending || cardId === null}
+              disabled={pending || cardId === null || !canBuzz}
               hint="T"
               testId="taboo-buzz"
             >
@@ -409,9 +422,9 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
             <PlayedCards cards={game.played} />
           </div>
         )}
-        {!playing && !over && game.lastTurn && (
+        {game.lastTurn && (isHost || (!playing && !over)) && (
           <div
-            className="flex flex-col items-center gap-xs"
+            className="flex w-full flex-col items-center gap-xs"
             data-testid="taboo-last-turn"
           >
             <p className="text-sm">
@@ -420,7 +433,21 @@ const TabooGame = ({ room, game, online, clockOffset }: TabooGameProps) => {
               <strong>{formatPoints(game.lastTurn.points)}</strong> no último
               turno.
             </p>
-            <PlayedCards cards={game.lastTurn.cards} />
+            {!playing && <PlayedCards cards={game.lastTurn.cards} />}
+            {isHost && game.lastTurn.cards.length > 0 && (
+              <FixCards
+                key={game.lastTurn.number}
+                cards={game.lastTurn.cards}
+                disabled={pending}
+                onFix={(index, outcome) => {
+                  const turnNumber = game.lastTurn?.number
+                  if (turnNumber === undefined) return
+                  void run(() =>
+                    fixCard(roomCode, { turnNumber, index, outcome }),
+                  )
+                }}
+              />
+            )}
           </div>
         )}
       </div>
