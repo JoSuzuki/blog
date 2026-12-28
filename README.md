@@ -149,6 +149,7 @@ reload, switch tabs or lose the connection and land back in their seat.
 ```
 /games/tabu                  open rooms (waiting, or playing with a free seat); create or join one
 /games/tabu/$roomCode        one page for the room's whole life: lobby, game, result
+/games/tabu/so-cartas        just the cards, to play around a single phone
 ```
 
 - **Rules** are pure functions in `src/lib/taboo/game.ts` (tested in `game.test.ts`, `npm test`).
@@ -190,6 +191,12 @@ reload, switch tabs or lose the connection and land back in their seat.
   (`card-art.ts`) with the site's Inter, so they stay sharp up close. Cards are dealt from the deck,
   float while in play and fly to the team's pile, off the table, or back to the deck. Sounds are
   synthesized with WebAudio (`sounds.ts`), muted per reader.
+- **Só cartas** (`src/components/taboo/solo.tsx`, rules in `src/lib/taboo/solo.ts`) is the deck
+  alone, for a group with one phone: swipe left for a tabu, right for a point, up for the next card
+  (or the buttons, or the arrow keys). No login, room, teams, clock or socket: the whole deck is a
+  lazy chunk in the browser, and what is left of it and the count live in localStorage, so a reload
+  loses nothing and cards do not repeat until all have been seen. The next card only comes in once
+  the last one is gone: they never overlap, and a drag never shows the next word.
 - **Data**: `TabooRoom` (settings and game state as JSON) and `TabooRoomPlayer` (with the lobby
   team) in `prisma/schema.prisma`.
 

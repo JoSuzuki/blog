@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import Article from '~/components/article/article'
 import { buttonClass } from '~/components/button/button'
+import TabooTabs from '~/components/taboo/tabs'
 import { ActionError, LoginRequired, Unavailable } from '~/components/taboo/ui'
 import { useLiveTaboo, useRoomAction } from '~/components/taboo/use-taboo'
 import { MAX_PLAYERS } from '~/lib/taboo/game'
@@ -38,6 +39,7 @@ function TabooRooms() {
       <Navbar />
       <Article>
         <h1>Tabu</h1>
+        <TabooTabs />
         <p className="mb-md">
           Dois times. Na sua vez, faça seu time adivinhar o máximo de palavras
           em um minuto, sem dizer as cinco palavras proibidas de cada carta. O

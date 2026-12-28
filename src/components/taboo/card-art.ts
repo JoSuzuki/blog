@@ -12,7 +12,8 @@ export const CARD_PX = { width: 1024, height: 1434 } as const
 export const PAPER = '#FBF7EF'
 export const INK = '#1C1A2B'
 const RULE = '#E7DFCF'
-const BACK = { light: '#5B3AA6', dark: '#2A1652', cream: '#F6EAD3' }
+/** The card's own purple: its back, and the front of a card no team is playing. */
+export const BACK = { light: '#5B3AA6', dark: '#2A1652', cream: '#F6EAD3' }
 
 const SANS =
   "'Inter var', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
@@ -112,15 +113,13 @@ const newCanvas = () => {
   return { canvas, ctx }
 }
 
-/** The front of a card: the word on the team's color, the five forbidden words below. */
+/** The front of a card: the word on `color` (the team's), the five forbidden words below. */
 export const drawCardFront = (
   card: CardFace,
-  team: Team,
-  palette: Palette,
+  color: { light: string; dark: string },
 ): HTMLCanvasElement => {
   const { canvas, ctx } = newCanvas()
   const { width: W, height: H } = CARD_PX
-  const color = palette.team[team]
 
   // Paper, with transparent rounded corners.
   roundedRect(ctx, 0, 0, W, H, 72)

@@ -296,7 +296,7 @@ const useTextures = (
     return {
       front: (card: CardFace, team: Team) =>
         get(`front:${theme}:${card.id}:${team}`, () =>
-          drawCardFront(card, team, palette),
+          drawCardFront(card, palette.team[team]),
         ),
       back: (team?: Team) =>
         get(`back:${theme}:${team ?? 'x'}`, () =>
