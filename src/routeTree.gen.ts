@@ -25,6 +25,7 @@ import { Route as GamesSantoriniIndexRouteImport } from './routes/games.santorin
 import { Route as GamesSantoriniRoomCodeRouteImport } from './routes/games.santorini.$roomCode'
 import { Route as GamesTabuIndexRouteImport } from './routes/games.tabu.index'
 import { Route as GamesTabuRoomCodeRouteImport } from './routes/games.tabu.$roomCode'
+import { Route as GamesTabuSoCartasRouteImport } from './routes/games.tabu.so-cartas'
 import { Route as GamesSantoriniPartidasIndexRouteImport } from './routes/games.santorini.partidas.index'
 import { Route as GamesSantoriniPartidasGameIdRouteImport } from './routes/games.santorini.partidas.$gameId'
 import { Route as GamesQuemDisseImagemPrintIdKindRouteImport } from './routes/games.quem-disse.imagem.$printId.$kind'
@@ -109,6 +110,11 @@ const GamesTabuRoomCodeRoute = GamesTabuRoomCodeRouteImport.update({
   path: '/games/tabu/$roomCode',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GamesTabuSoCartasRoute = GamesTabuSoCartasRouteImport.update({
+  id: '/games/tabu/so-cartas',
+  path: '/games/tabu/so-cartas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GamesSantoriniPartidasIndexRoute =
   GamesSantoriniPartidasIndexRouteImport.update({
     id: '/games/santorini/partidas/',
@@ -142,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/games/quem-disse/telao': typeof GamesQuemDisseTelaoRoute
   '/games/santorini/$roomCode': typeof GamesSantoriniRoomCodeRoute
   '/games/tabu/$roomCode': typeof GamesTabuRoomCodeRoute
+  '/games/tabu/so-cartas': typeof GamesTabuSoCartasRoute
   '/games/quem-disse/': typeof GamesQuemDisseIndexRoute
   '/games/santorini/': typeof GamesSantoriniIndexRoute
   '/games/tabu/': typeof GamesTabuIndexRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/games/quem-disse/telao': typeof GamesQuemDisseTelaoRoute
   '/games/santorini/$roomCode': typeof GamesSantoriniRoomCodeRoute
   '/games/tabu/$roomCode': typeof GamesTabuRoomCodeRoute
+  '/games/tabu/so-cartas': typeof GamesTabuSoCartasRoute
   '/games/quem-disse': typeof GamesQuemDisseIndexRoute
   '/games/santorini': typeof GamesSantoriniIndexRoute
   '/games/tabu': typeof GamesTabuIndexRoute
@@ -185,6 +193,7 @@ export interface FileRoutesById {
   '/games/quem-disse/telao': typeof GamesQuemDisseTelaoRoute
   '/games/santorini/$roomCode': typeof GamesSantoriniRoomCodeRoute
   '/games/tabu/$roomCode': typeof GamesTabuRoomCodeRoute
+  '/games/tabu/so-cartas': typeof GamesTabuSoCartasRoute
   '/games/quem-disse/': typeof GamesQuemDisseIndexRoute
   '/games/santorini/': typeof GamesSantoriniIndexRoute
   '/games/tabu/': typeof GamesTabuIndexRoute
@@ -208,6 +217,7 @@ export interface FileRouteTypes {
     | '/games/quem-disse/telao'
     | '/games/santorini/$roomCode'
     | '/games/tabu/$roomCode'
+    | '/games/tabu/so-cartas'
     | '/games/quem-disse/'
     | '/games/santorini/'
     | '/games/tabu/'
@@ -229,6 +239,7 @@ export interface FileRouteTypes {
     | '/games/quem-disse/telao'
     | '/games/santorini/$roomCode'
     | '/games/tabu/$roomCode'
+    | '/games/tabu/so-cartas'
     | '/games/quem-disse'
     | '/games/santorini'
     | '/games/tabu'
@@ -250,6 +261,7 @@ export interface FileRouteTypes {
     | '/games/quem-disse/telao'
     | '/games/santorini/$roomCode'
     | '/games/tabu/$roomCode'
+    | '/games/tabu/so-cartas'
     | '/games/quem-disse/'
     | '/games/santorini/'
     | '/games/tabu/'
@@ -272,6 +284,7 @@ export interface RootRouteChildren {
   GamesQuemDisseTelaoRoute: typeof GamesQuemDisseTelaoRoute
   GamesSantoriniRoomCodeRoute: typeof GamesSantoriniRoomCodeRoute
   GamesTabuRoomCodeRoute: typeof GamesTabuRoomCodeRoute
+  GamesTabuSoCartasRoute: typeof GamesTabuSoCartasRoute
   GamesQuemDisseIndexRoute: typeof GamesQuemDisseIndexRoute
   GamesSantoriniIndexRoute: typeof GamesSantoriniIndexRoute
   GamesTabuIndexRoute: typeof GamesTabuIndexRoute
@@ -394,6 +407,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GamesTabuRoomCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/games/tabu/so-cartas': {
+      id: '/games/tabu/so-cartas'
+      path: '/games/tabu/so-cartas'
+      fullPath: '/games/tabu/so-cartas'
+      preLoaderRoute: typeof GamesTabuSoCartasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/games/santorini/partidas/': {
       id: '/games/santorini/partidas/'
       path: '/games/santorini/partidas'
@@ -432,6 +452,7 @@ const rootRouteChildren: RootRouteChildren = {
   GamesQuemDisseTelaoRoute: GamesQuemDisseTelaoRoute,
   GamesSantoriniRoomCodeRoute: GamesSantoriniRoomCodeRoute,
   GamesTabuRoomCodeRoute: GamesTabuRoomCodeRoute,
+  GamesTabuSoCartasRoute: GamesTabuSoCartasRoute,
   GamesQuemDisseIndexRoute: GamesQuemDisseIndexRoute,
   GamesSantoriniIndexRoute: GamesSantoriniIndexRoute,
   GamesTabuIndexRoute: GamesTabuIndexRoute,

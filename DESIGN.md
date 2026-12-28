@@ -149,6 +149,8 @@ screen readers (`role="radio"` + `aria-checked`, or `aria-pressed`).
 - **Action bar**: on phones a bar fixed to the bottom (safe-area aware) with `size="lg" wide`
   buttons; inline under the table from tablets up. Its buttons are not dimmed while an answer is on
   its way: an extra tap is ignored instead, so they do not flicker on every card.
+- **Swipe** (Tabu's Só cartas): the card follows the finger one to one, says what letting go will do
+  once it is far enough, and a quick flick counts too. Every swipe also has a button and a key.
 - **Tap size**: icon buttons in a list are at least 40px on a side.
 - **Motion**: what plays on every card is over in about 0.3 s, and scenes follow `useReducedMotion()`
   (`src/lib/use-reduced-motion.ts`).
